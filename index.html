@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aaron & Hugo 的專屬電視台</title>
+    <style>
+        :root {
+            --primary-color: #FF0000;
+            --bg-color: #F9F9F9;
+            --text-color: #0F0F0F;
+            --secondary-text: #606060;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: Roboto, Arial, sans-serif;
+            margin: 0; padding: 0;
+            background-color: var(--bg-color);
+            display: flex; flex-direction: column; align-items: center;
+            min-height: 100vh;
+        }
+        header {
+            background-color: var(--primary-color); color: white;
+            width: 100%; height: 60px; padding: 0 20px;
+            display: flex; align-items: center; justify-content: space-between;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            position: sticky; top: 0; z-index: 100;
+        }
+        .header-left { display: flex; align-items: center; gap: 10px; font-size: 1.3rem; font-weight: bold; }
+        .header-icon {
+            background: white; color: var(--primary-color);
+            width: 32px; height: 22px; border-radius: 6px;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .header-icon::after {
+            content: ''; border-style: solid; border-width: 4px 0 4px 7px;
+            border-color: transparent transparent transparent var(--primary-color);
+        }
+        
+        /* 播放器區域 */
+        #player-wrapper {
+            width: 100%; background: #000;
+            display: flex; justify-content: center;
+            height: 0; overflow: hidden; transition: all 0.3s ease; position: relative;
+        }
+        #player-wrapper.active { height: auto; padding-bottom: 20px; }
+        #player-container {
+            width: 100%; max-width: 1000px; aspect-ratio: 16/9;
+            background: #000; position: relative;
+        }
+        
+        /* 安全防護罩 */
+        .touch-guard {
+            position: absolute; z-index: 20; background: transparent;
+            top: 0; left: 0; width: 100%; height: 60px;
+        }
+
+        /* 錯誤訊息 */
+        #error-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: #222; color: white; display: none;
+            flex-direction: column; align-items: center; justify-content: center;
+            z-index: 30; text-align: center; padding: 20px;
+        }
+        #error-overlay button {
+            margin-top: 20px; padding: 10px 20px;
+            background: #444; color: white;
+            border: 1px solid #666; border-radius: 4px; cursor: pointer;
+        }
+
+        /* 列表與卡片 */
+        .video-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px 16px; width: 95%; max-width: 1400px; padding: 24px 0 50px;
+        }
+        .video-card { background: transparent; cursor: pointer; display: flex; flex-direction: column; }
+        .thumbnail-wrapper {
+            position: relative; padding-top: 56.25%; overflow: hidden;
+            border-radius: 12px; background-color: #ccc;
+        }
+        .thumbnail {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            object-fit: cover; transition: opacity 0.2s ease;
+        }
+        .video-card:hover .thumbnail { opacity: 0.9; border-radius: 0; }
+        .video-info { padding-top: 12px; display: flex; gap: 12px; align-items: flex-start; }
+        .channel-avatar {
+            width: 36px; height: 36px; border-radius: 50%;
+            background-color: #aaa; color: white;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: bold; font-size: 0.9rem; flex-shrink: 0;
+        }
+        .text-container { display: flex; flex-direction: column; }
+        .video-title {
+            font-size: 1rem; font-weight: 500; margin-bottom: 4px; color: var(--text-color);
+            line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical; overflow: hidden;
+        }
+        .channel-name { font-size: 0.85rem; color: var(--secondary-text); }
+        
+        /* 讀取狀態 */
+        #status-bar {
+            width: 95%; max-width: 1200px; margin: 10px auto; padding: 15px;
+            border-radius: 8px; font-size: 0.9rem; text-align: center;
+            display: none; background-color: #e3f2fd; color: #1976d2;
+        }
+
+        footer { margin-top: auto; padding: 20px; color: var(--secondary-text); font-size: 0.8rem; text-align: center; }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="header-left">
+            <div class="header-icon"></div> Aaron & Hugo TV
+        </div>
+    </header>
+
+    <div id="player-wrapper">
+        <div id="player-container">
+            <div class="touch-guard" title="防誤觸保護中"></div>
+            <div id="error-overlay">
+                <div style="font-size: 3rem;">🙈</div>
+                <h3>影片無法播放</h3>
+                <p>請確認您的網路連線正常。</p>
+                <button onclick="closePlayer()">關閉</button>
+            </div>
+            <!-- 播放器將會動態插入這裡 -->
+        </div>
+    </div>
+    
+    <div id="status-bar">正在從雲端載入影片...</div>
+    <div class="video-grid" id="videoGrid"></div>
+    <footer>Made for Aaron & Hugo ❤️</footer>
+
+    <script>
+        const API_URL = 'https://script.google.com/macros/s/AKfycbzYJkrW_k4uCWhxEgdNvqxM4vH65THYl8_1tgVW-603Q5sAiRaFcQYg6W_UXQTcfabHJg/exec';
+        
+        // 備用影片
+        const fallbackVideos = [
+             { id: '1G4isv_Fylg', title: '太陽系有多大？', channel: 'Kurzgesagt' },
+             { id: 'F0B7HDiYkEE', title: 'Minecraft 生存日記', channel: '阿神' }
+        ];
+
+        const videoGrid = document.getElementById('videoGrid');
+        const playerWrapper = document.getElementById('player-wrapper');
+        const playerContainer = document.getElementById('player-container');
+        const statusBar = document.getElementById('status-bar');
+        const errorOverlay = document.getElementById('error-overlay');
+        
+        let player;
+
+        // 載入 YouTube API
+        var tag = document.createElement('script');
+        tag.src = "https://www.youtube.com/iframe_api";
+        var firstScriptTag = document.getElementsByTagName('script')[0];
+        firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
+
+        function playVideo(videoId) {
+            playerWrapper.classList.add('active');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            errorOverlay.style.display = 'none';
+
+            // 清理舊的播放器
+            if (player && typeof player.destroy === 'function') {
+                player.destroy();
+            }
+            
+            // 重置容器內容，保留防護罩
+            const guards = playerContainer.querySelectorAll('.touch-guard, #error-overlay');
+            playerContainer.innerHTML = ''; 
+            guards.forEach(el => playerContainer.appendChild(el));
+
+            // 建立 iframe
+            const iframe = document.createElement('iframe');
+            iframe.id = 'player';
+            iframe.allow = "autoplay; encrypted-media; picture-in-picture";
+            iframe.allowFullscreen = true;
+            iframe.width = "100%";
+            iframe.height = "100%";
+            
+            // ★★★ 關鍵：正式環境使用 origin 宣告身分 ★★★
+            // 這告訴 YouTube：「我是合法的 GitHub 網頁，不是隨便的本機檔案」
+            const origin = window.location.origin;
+            iframe.src = `https://www.youtube.com/embed/${videoId}?enablejsapi=1&rel=0&modestbranding=1&origin=${origin}`;
+            
+            playerContainer.appendChild(iframe);
+
+            setTimeout(() => {
+                player = new YT.Player('player', {
+                    events: {
+                        'onStateChange': onPlayerStateChange,
+                        'onError': onPlayerError
+                    }
+                });
+            }, 500);
+        }
+
+        function onPlayerStateChange(event) {
+            if (event.data == YT.PlayerState.ENDED) {
+                closePlayer();
+            }
+        }
+
+        function onPlayerError(event) {
+            console.log("Error:", event.data);
+            errorOverlay.style.display = 'flex';
+        }
+
+        function closePlayer() {
+            playerWrapper.classList.remove('active');
+            errorOverlay.style.display = 'none';
+            if (player && typeof player.destroy === 'function') {
+                player.destroy();
+            } else {
+                 const iframe = document.getElementById('player');
+                 if(iframe) iframe.remove();
+            }
+        }
+
+        // --- 資料處理邏輯 (保持不變) ---
+        function getYouTubeID(url) {
+            if (!url) return null;
+            let str = String(url).trim();
+            if (str.length === 11) return str; 
+            const regExp = /^.*(youtu\.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=|shorts\/)([^#&?]*).*/i;
+            const match = str.match(regExp);
+            if (match && match[2]) {
+                let id = match[2].trim();
+                if (id.length >= 11) return id.substring(0, 11);
+            }
+            return null;
+        }
+
+        function stringToColor(str) {
+            let hash = 0;
+            for (let i = 0; i < str.length; i++) {
+                hash = str.charCodeAt(i) + ((hash << 5) - hash);
+            }
+            let color = '#';
+            for (let i = 0; i < 3; i++) {
+                let value = (hash >> (i * 8)) & 0xFF;
+                color += ('00' + value.toString(16)).substr(-2);
+            }
+            return color;
+        }
+
+        function bruteForceParse(row) {
+            const values = Object.values(row); 
+            let id = null, title = null, channel = null;
+            for (let val of values) {
+                let foundId = getYouTubeID(val);
+                if (foundId) { id = foundId; break; }
+            }
+            const remainingValues = values.filter(val => {
+                let str = String(val).trim();
+                return str && (!id || !str.includes(id));
+            });
+            if (remainingValues.length > 0) {
+                let potentialTitles = remainingValues.filter(v => String(v).length > 10);
+                title = potentialTitles.length > 0 ? potentialTitles[0] : remainingValues[0];
+                let potentialChannels = remainingValues.filter(v => v !== title && String(v).length < 20);
+                if (potentialChannels.length > 0) channel = potentialChannels[0];
+            }
+            if (!title) title = '未命名影片';
+            if (!channel) channel = 'Hugo 精選';
+            return { id, title, channel };
+        }
+
+        async function loadVideos() {
+            try {
+                statusBar.style.display = 'block';
+                const response = await fetch(API_URL);
+                if (!response.ok) throw new Error("連線失敗");
+                const data = await response.json();
+                if (Array.isArray(data) && data.length > 0) {
+                    renderVideos(data, true); 
+                } else {
+                    renderVideos(fallbackVideos, false);
+                }
+            } catch (error) {
+                statusBar.innerHTML = `⚠️ 讀取失敗，顯示備用清單 (${error.message})`;
+                renderVideos(fallbackVideos, false);
+            }
+        }
+
+        function renderVideos(rawVideos, isCloud) {
+            videoGrid.innerHTML = '';
+            if (isCloud) statusBar.style.display = 'none';
+            rawVideos.forEach((row) => {
+                let video = isCloud ? bruteForceParse(row) : row;
+                if (!video.id) return; 
+
+                const card = document.createElement('div');
+                card.className = 'video-card';
+                const thumbUrl = `https://img.youtube.com/vi/${video.id}/mqdefault.jpg`;
+                const avatarColor = stringToColor(video.channel);
+                const avatarText = video.channel.substring(0, 1).toUpperCase();
+
+                card.innerHTML = `
+                    <div class="thumbnail-wrapper">
+                        <img src="${thumbUrl}" class="thumbnail" alt="${video.title}" loading="lazy">
+                    </div>
+                    <div class="video-info">
+                        <div class="channel-avatar" style="background-color: ${avatarColor}">${avatarText}</div>
+                        <div class="text-container">
+                            <div class="video-title">${video.title}</div>
+                            <div class="channel-name">${video.channel}</div>
+                        </div>
+                    </div>
+                `;
+                card.onclick = () => playVideo(video.id);
+                videoGrid.appendChild(card);
+            });
+        }
+        loadVideos();
+    </script>
+</body>
+</html>
