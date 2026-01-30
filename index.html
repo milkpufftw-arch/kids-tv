@@ -19,24 +19,46 @@
             display: flex; flex-direction: column; align-items: center;
             min-height: 100vh;
         }
+        
+        /* --- Header: 搜尋框 + 新增按鈕 --- */
         header {
             background-color: var(--primary-color); color: white;
-            width: 100%; height: 60px; padding: 0 20px;
+            width: 100%; height: 60px; padding: 0 10px;
             display: flex; align-items: center; justify-content: space-between;
             box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-            position: sticky; top: 0; z-index: 100;
+            position: sticky; top: 0; z-index: 100; gap: 10px;
         }
-        .header-left { display: flex; align-items: center; gap: 10px; font-size: 1.3rem; font-weight: bold; }
+        .header-left { 
+            display: flex; align-items: center; gap: 8px; 
+            font-size: 1.1rem; font-weight: bold; white-space: nowrap;
+        }
         .header-icon {
             background: white; color: var(--primary-color);
-            width: 32px; height: 22px; border-radius: 6px;
+            width: 28px; height: 20px; border-radius: 4px;
             display: flex; align-items: center; justify-content: center;
         }
         .header-icon::after {
-            content: ''; border-style: solid; border-width: 4px 0 4px 7px;
+            content: ''; border-style: solid; border-width: 3px 0 3px 5px;
             border-color: transparent transparent transparent var(--primary-color);
         }
+
+        .search-container { flex-grow: 1; max-width: 500px; display: flex; justify-content: center; }
+        .search-input {
+            width: 100%; padding: 8px 15px; border-radius: 20px;
+            border: none; outline: none; background: rgba(255, 255, 255, 0.9);
+            font-size: 1rem; color: #333;
+        }
+        .search-input:focus { background: white; }
         
+        .add-btn {
+            background: rgba(255,255,255,0.2); border: none; color: white;
+            width: 36px; height: 36px; border-radius: 50%;
+            font-size: 1.5rem; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0;
+        }
+        .add-btn:hover { background: rgba(255,255,255,0.4); }
+
         /* 播放器區域 */
         #player-wrapper {
             width: 100%; background: #000;
@@ -49,13 +71,10 @@
             background: #000; position: relative;
         }
         
-        /* 安全防護罩 */
         .touch-guard {
             position: absolute; z-index: 20; background: transparent;
             top: 0; left: 0; width: 100%; height: 60px;
         }
-
-        /* 錯誤訊息 */
         #error-overlay {
             position: absolute; top: 0; left: 0; width: 100%; height: 100%;
             background-color: #222; color: white; display: none;
@@ -63,12 +82,11 @@
             z-index: 30; text-align: center; padding: 20px;
         }
         #error-overlay button {
-            margin-top: 20px; padding: 10px 20px;
-            background: #444; color: white;
+            margin-top: 20px; padding: 8px 16px; background: #444; color: white;
             border: 1px solid #666; border-radius: 4px; cursor: pointer;
         }
 
-        /* 列表與卡片 */
+        /* 影片列表 */
         .video-grid {
             display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
             gap: 20px 16px; width: 95%; max-width: 1400px; padding: 24px 0 50px;
@@ -98,21 +116,52 @@
         }
         .channel-name { font-size: 0.85rem; color: var(--secondary-text); }
         
-        /* 讀取狀態 */
         #status-bar {
             width: 95%; max-width: 1200px; margin: 10px auto; padding: 15px;
             border-radius: 8px; font-size: 0.9rem; text-align: center;
             display: none; background-color: #e3f2fd; color: #1976d2;
         }
 
+        /* 新增影片視窗 */
+        #add-modal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); z-index: 200;
+            display: none; align-items: center; justify-content: center;
+        }
+        .modal-content {
+            background: white; padding: 25px; border-radius: 12px;
+            width: 90%; max-width: 400px; box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+        }
+        .modal-title { font-size: 1.2rem; font-weight: bold; margin-bottom: 15px; }
+        .modal-input {
+            width: 100%; padding: 12px; margin-bottom: 15px;
+            border: 1px solid #ddd; border-radius: 8px; font-size: 1rem;
+        }
+        .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+        .btn {
+            padding: 8px 16px; border: none; border-radius: 6px;
+            font-size: 1rem; cursor: pointer; font-weight: bold;
+        }
+        .btn-cancel { background: #f0f0f0; color: #333; }
+        .btn-submit { background: var(--primary-color); color: white; }
+
         footer { margin-top: auto; padding: 20px; color: var(--secondary-text); font-size: 0.8rem; text-align: center; }
+        @media (max-width: 450px) {
+            .header-left span { display: none; } 
+            .header-icon { margin-right: 0; }
+        }
     </style>
 </head>
 <body>
     <header>
         <div class="header-left">
-            <div class="header-icon"></div> Aaron & Hugo TV
+            <div class="header-icon"></div>
+            <span>Aaron & Hugo TV</span>
         </div>
+        <div class="search-container">
+            <input type="text" id="search-input" class="search-input" placeholder="搜尋影片或頻道..." oninput="handleSearch(event)">
+        </div>
+        <button class="add-btn" onclick="openAddModal()" title="加入新影片">＋</button>
     </header>
 
     <div id="player-wrapper">
@@ -124,18 +173,28 @@
                 <p>請確認您的網路連線正常。</p>
                 <button onclick="closePlayer()">關閉</button>
             </div>
-            <!-- 播放器將會動態插入這裡 -->
         </div>
     </div>
     
     <div id="status-bar">正在從雲端載入影片...</div>
     <div class="video-grid" id="videoGrid"></div>
+
+    <div id="add-modal" onclick="if(event.target === this) closeAddModal()">
+        <div class="modal-content">
+            <div class="modal-title">加入新影片</div>
+            <input type="text" id="video-url-input" class="modal-input" placeholder="在此貼上 YouTube 網址...">
+            <div class="modal-actions">
+                <button class="btn btn-cancel" onclick="closeAddModal()">取消</button>
+                <button class="btn btn-submit" id="submit-btn" onclick="submitVideo()">加入</button>
+            </div>
+        </div>
+    </div>
+
     <footer>Made for Aaron & Hugo ❤️</footer>
 
     <script>
         const API_URL = 'https://script.google.com/macros/s/AKfycbzYJkrW_k4uCWhxEgdNvqxM4vH65THYl8_1tgVW-603Q5sAiRaFcQYg6W_UXQTcfabHJg/exec';
         
-        // 備用影片
         const fallbackVideos = [
              { id: '1G4isv_Fylg', title: '太陽系有多大？', channel: 'Kurzgesagt' },
              { id: 'F0B7HDiYkEE', title: 'Minecraft 生存日記', channel: '阿神' }
@@ -146,40 +205,87 @@
         const playerContainer = document.getElementById('player-container');
         const statusBar = document.getElementById('status-bar');
         const errorOverlay = document.getElementById('error-overlay');
+        const addModal = document.getElementById('add-modal');
+        const videoInput = document.getElementById('video-url-input');
+        const submitBtn = document.getElementById('submit-btn');
         
         let player;
+        let allVideosData = []; // 儲存所有影片以便搜尋
 
-        // 載入 YouTube API
         var tag = document.createElement('script');
         tag.src = "https://www.youtube.com/iframe_api";
         var firstScriptTag = document.getElementsByTagName('script')[0];
         firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
 
+        // --- 搜尋邏輯 ---
+        function handleSearch(event) {
+            const term = event.target.value.toLowerCase().trim();
+            if (!term) {
+                renderVideos(allVideosData); // 恢復顯示全部
+                return;
+            }
+            const filtered = allVideosData.filter(v => 
+                v.title.toLowerCase().includes(term) || 
+                v.channel.toLowerCase().includes(term)
+            );
+            renderVideos(filtered);
+        }
+
+        // --- 隨機打亂 (洗牌) ---
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        // --- 新增影片 ---
+        function openAddModal() {
+            addModal.style.display = 'flex';
+            videoInput.value = ''; videoInput.focus();
+        }
+        function closeAddModal() { addModal.style.display = 'none'; }
+        
+        async function submitVideo() {
+            const url = videoInput.value.trim();
+            if (!url) return;
+            if (!url.includes('youtu')) { alert('這看起來不像 YouTube 網址喔！'); return; }
+
+            submitBtn.disabled = true; submitBtn.textContent = '抓取資料中...';
+            try {
+                const response = await fetch(`${API_URL}?addUrl=${encodeURIComponent(url)}`);
+                const result = await response.json();
+                if (result.status === 'success') {
+                    // 更新：顯示抓取到的頻道名稱
+                    const channelInfo = result.channel ? `\n頻道：${result.channel}` : '';
+                    alert(`成功加入！\n標題：${result.title}${channelInfo}`);
+                    closeAddModal();
+                    loadVideos(); // 重新載入
+                } else {
+                    alert('加入失敗，請稍後再試。');
+                }
+            } catch (e) { alert('連線錯誤'); }
+            finally { submitBtn.disabled = false; submitBtn.textContent = '加入'; }
+        }
+
+        // --- 播放器 ---
         function playVideo(videoId) {
             playerWrapper.classList.add('active');
             window.scrollTo({ top: 0, behavior: 'smooth' });
             errorOverlay.style.display = 'none';
 
-            // 清理舊的播放器
-            if (player && typeof player.destroy === 'function') {
-                player.destroy();
-            }
+            if (player && typeof player.destroy === 'function') player.destroy();
             
-            // 重置容器內容，保留防護罩
             const guards = playerContainer.querySelectorAll('.touch-guard, #error-overlay');
             playerContainer.innerHTML = ''; 
             guards.forEach(el => playerContainer.appendChild(el));
 
-            // 建立 iframe
             const iframe = document.createElement('iframe');
             iframe.id = 'player';
             iframe.allow = "autoplay; encrypted-media; picture-in-picture";
             iframe.allowFullscreen = true;
             iframe.width = "100%";
             iframe.height = "100%";
-            
-            // ★★★ 關鍵：正式環境使用 origin 宣告身分 ★★★
-            // 這告訴 YouTube：「我是合法的 GitHub 網頁，不是隨便的本機檔案」
             const origin = window.location.origin;
             iframe.src = `https://www.youtube.com/embed/${videoId}?enablejsapi=1&rel=0&modestbranding=1&origin=${origin}`;
             
@@ -187,80 +293,56 @@
 
             setTimeout(() => {
                 player = new YT.Player('player', {
-                    events: {
-                        'onStateChange': onPlayerStateChange,
-                        'onError': onPlayerError
-                    }
+                    events: { 'onStateChange': onPlayerStateChange, 'onError': onPlayerError }
                 });
             }, 500);
         }
-
-        function onPlayerStateChange(event) {
-            if (event.data == YT.PlayerState.ENDED) {
-                closePlayer();
-            }
-        }
-
-        function onPlayerError(event) {
-            console.log("Error:", event.data);
-            errorOverlay.style.display = 'flex';
-        }
-
+        function onPlayerStateChange(e) { if (e.data == YT.PlayerState.ENDED) closePlayer(); }
+        function onPlayerError() { errorOverlay.style.display = 'flex'; }
         function closePlayer() {
             playerWrapper.classList.remove('active');
-            errorOverlay.style.display = 'none';
-            if (player && typeof player.destroy === 'function') {
-                player.destroy();
-            } else {
-                 const iframe = document.getElementById('player');
-                 if(iframe) iframe.remove();
-            }
+            if (player && player.destroy) player.destroy();
+            else { const el = document.getElementById('player'); if(el) el.remove(); }
         }
 
-        // --- 資料處理邏輯 (保持不變) ---
+        // --- 資料處理 ---
         function getYouTubeID(url) {
             if (!url) return null;
             let str = String(url).trim();
             if (str.length === 11) return str; 
-            const regExp = /^.*(youtu\.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=|shorts\/)([^#&?]*).*/i;
-            const match = str.match(regExp);
-            if (match && match[2]) {
-                let id = match[2].trim();
-                if (id.length >= 11) return id.substring(0, 11);
-            }
-            return null;
+            const reg = /^.*(youtu\.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=|shorts\/)([^#&?]*).*/i;
+            const match = str.match(reg);
+            return (match && match[2] && match[2].length >= 11) ? match[2].substring(0, 11) : null;
         }
 
         function stringToColor(str) {
             let hash = 0;
-            for (let i = 0; i < str.length; i++) {
-                hash = str.charCodeAt(i) + ((hash << 5) - hash);
-            }
+            for (let i = 0; i < str.length; i++) hash = str.charCodeAt(i) + ((hash << 5) - hash);
             let color = '#';
-            for (let i = 0; i < 3; i++) {
-                let value = (hash >> (i * 8)) & 0xFF;
-                color += ('00' + value.toString(16)).substr(-2);
-            }
+            for (let i = 0; i < 3; i++) color += ('00' + ((hash >> (i * 8)) & 0xFF).toString(16)).substr(-2);
             return color;
         }
 
         function bruteForceParse(row) {
             const values = Object.values(row); 
             let id = null, title = null, channel = null;
+
             for (let val of values) {
                 let foundId = getYouTubeID(val);
                 if (foundId) { id = foundId; break; }
             }
-            const remainingValues = values.filter(val => {
+
+            const remaining = values.filter(val => {
                 let str = String(val).trim();
                 return str && (!id || !str.includes(id));
             });
-            if (remainingValues.length > 0) {
-                let potentialTitles = remainingValues.filter(v => String(v).length > 10);
-                title = potentialTitles.length > 0 ? potentialTitles[0] : remainingValues[0];
-                let potentialChannels = remainingValues.filter(v => v !== title && String(v).length < 20);
-                if (potentialChannels.length > 0) channel = potentialChannels[0];
+
+            if (remaining.length > 0) {
+                remaining.sort((a, b) => String(b).length - String(a).length);
+                title = remaining[0];
+                if (remaining.length > 1) channel = remaining[1];
             }
+
             if (!title) title = '未命名影片';
             if (!channel) channel = 'Hugo 精選';
             return { id, title, channel };
@@ -269,32 +351,40 @@
         async function loadVideos() {
             try {
                 statusBar.style.display = 'block';
-                const response = await fetch(API_URL);
-                if (!response.ok) throw new Error("連線失敗");
-                const data = await response.json();
-                if (Array.isArray(data) && data.length > 0) {
-                    renderVideos(data, true); 
-                } else {
-                    renderVideos(fallbackVideos, false);
-                }
+                const res = await fetch(API_URL);
+                if (!res.ok) throw new Error("連線失敗");
+                
+                const data = await res.json();
+                let rawList = (Array.isArray(data) && data.length > 0) ? data : fallbackVideos;
+
+                // 解析 + 隨機排序
+                allVideosData = rawList
+                    .map(row => (row.id && row.title && row.channel) ? row : bruteForceParse(row))
+                    .filter(v => v.id);
+                
+                shuffleArray(allVideosData);
+                renderVideos(allVideosData);
+                statusBar.style.display = 'none';
+
             } catch (error) {
-                statusBar.innerHTML = `⚠️ 讀取失敗，顯示備用清單 (${error.message})`;
-                renderVideos(fallbackVideos, false);
+                statusBar.innerHTML = `⚠️ 讀取失敗，顯示備用清單`;
+                allVideosData = fallbackVideos;
+                renderVideos(allVideosData);
             }
         }
 
-        function renderVideos(rawVideos, isCloud) {
+        function renderVideos(videos) {
             videoGrid.innerHTML = '';
-            if (isCloud) statusBar.style.display = 'none';
-            rawVideos.forEach((row) => {
-                let video = isCloud ? bruteForceParse(row) : row;
-                if (!video.id) return; 
-
+            if (videos.length === 0) {
+                videoGrid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#666;">找不到影片...</div>';
+                return;
+            }
+            videos.forEach((video) => {
                 const card = document.createElement('div');
                 card.className = 'video-card';
                 const thumbUrl = `https://img.youtube.com/vi/${video.id}/mqdefault.jpg`;
-                const avatarColor = stringToColor(video.channel);
-                const avatarText = video.channel.substring(0, 1).toUpperCase();
+                const avatarColor = stringToColor(video.channel || 'Hugo');
+                const avatarText = (video.channel || 'H').substring(0, 1).toUpperCase();
 
                 card.innerHTML = `
                     <div class="thumbnail-wrapper">
@@ -312,6 +402,7 @@
                 videoGrid.appendChild(card);
             });
         }
+        
         loadVideos();
     </script>
 </body>
