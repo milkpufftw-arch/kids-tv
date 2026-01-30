@@ -357,10 +357,11 @@
                 const data = await res.json();
                 let rawList = (Array.isArray(data) && data.length > 0) ? data : fallbackVideos;
 
-                // 解析 + 隨機排序
+                // ★★★ 關鍵修正：一律強制重新解析，不管資料庫欄位是不是空的 ★★★
+                // 這樣可以解決「誤把中文當ID」導致縮圖變灰、無法播放的問題
                 allVideosData = rawList
-                    .map(row => (row.id && row.title && row.channel) ? row : bruteForceParse(row))
-                    .filter(v => v.id);
+                    .map(row => bruteForceParse(row))
+                    .filter(v => v.id); // 只保留有抓到 ID 的影片
                 
                 shuffleArray(allVideosData);
                 renderVideos(allVideosData);
