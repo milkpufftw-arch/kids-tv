@@ -282,10 +282,18 @@
 
             const iframe = document.createElement('iframe');
             iframe.id = 'player';
-            iframe.allow = "autoplay; encrypted-media; picture-in-picture";
+            iframe.allow = "autoplay; encrypted-media; picture-in-picture"; // 這裡允許播放相關功能
             iframe.allowFullscreen = true;
             iframe.width = "100%";
             iframe.height = "100%";
+            
+            // ★★★ 關鍵更新：Sandbox 強制鎖定 ★★★
+            // allow-scripts: 允許執行 JS (播放器必須)
+            // allow-same-origin: 允許載入資源
+            // allow-presentation: 允許全螢幕
+            // 注意：這裡【沒有】加 allow-popups，所以任何開新視窗的行為都會被瀏覽器擋下！
+            iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
+
             const origin = window.location.origin;
             iframe.src = `https://www.youtube.com/embed/${videoId}?enablejsapi=1&rel=0&modestbranding=1&origin=${origin}`;
             
